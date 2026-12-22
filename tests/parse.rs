@@ -15,6 +15,11 @@ fn with(edit: impl FnOnce(&mut serde_json::Value)) -> Result<Precursor, Error> {
     Precursor::from_slice(&serde_json::to_vec(&json).unwrap())
 }
 
+// cargo's types do not implement `PartialEq`, so values are compared in their JSON form.
+fn json(value: &impl serde::Serialize) -> serde_json::Value {
+    serde_json::to_value(value).unwrap()
+}
+
 #[test]
 fn reads_cargo_output() {
     let precursor = workspace();
@@ -53,9 +58,8 @@ fn package_can_appear_with_different_features() {
 
 #[test]
 fn round_trips() {
-    let precursor = workspace();
-    let json = serde_json::to_vec(&precursor).unwrap();
-    assert_eq!(Precursor::from_slice(&json).unwrap(), precursor);
+    let original: serde_json::Value = serde_json::from_str(WORKSPACE).unwrap();
+    assert_eq!(json(&workspace()), original);
 }
 
 #[test]
@@ -64,7 +68,7 @@ fn ignores_unknown_fields() {
         json["future_field"] = true.into();
         json["crates"][0]["future_field"] = 1.into();
     });
-    assert_eq!(precursor.unwrap(), workspace());
+    assert_eq!(json(&precursor.unwrap()), json(&workspace()));
 }
 
 #[test]
